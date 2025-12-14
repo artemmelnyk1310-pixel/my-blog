@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post Blog</title>
+    <style>
+        /* Простий дизайн  */
+        body { font-family: sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .post { border: 1px solid #ddd; padding: 15px; margin-bottom: 10px; border-radius: 5px; }
+        .post h3 { margin-top: 0; }
+        form { background: #f9f9f9; padding: 20px; margin-bottom: 20px; border-radius: 5px; }
+        input, textarea { width: 100%; margin-bottom: 10px; padding: 8px; box-sizing: border-box; }
+        button { cursor: pointer; padding: 8px 15px; background: #007bff; color: white; border: none; border-radius: 4px; }
+        button.delete { background: #dc3545; }
+        button.edit { background: #ffc107; color: black; }
+    </style>
+</head>
+<body>
+
+    <h1>Мій Блог</h1>
+
+    <form id="postForm">
+        <input type="hidden" id="postId">
+        <label>Заголовок:</label>
+        <input type="text" id="title" required placeholder="Введіть заголовок"> <label>Опис:</label>
+        <textarea id="description" required placeholder="Текст поста"></textarea> <label>Автор:</label>
+        <input type="text" id="author" required placeholder="Ваше ім'я"> <button type="submit" id="submitBtn">Створити пост</button>
+        <button type="button" id="cancelBtn" style="display:none; background: #6c757d;">Скасувати</button>
+    </form>
+
+    <h2>Список постів</h2>
+    <div id="postsContainer"></div> <script>
+        const form = document.getElementById('postForm');
+        const postsContainer = document.getElementById('postsContainer');
+        const submitBtn = document.getElementById('submitBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+
+        // Функція для завантаження постів
+        async function loadPosts() {
+            const res = await fetch('/api/posts');
+            const posts = await res.json();
+            postsContainer.innerHTML = '';
+            posts.forEach(post => {
+                const div = document.createElement('div');
+                div.className = 'post';
+                div.innerHTML = `
+                    <h3>${post.title}</h3>
+                    <p>${post.description}</p>
+                    <small>Автор: <strong>${post.author}</strong></small><br><br>
+                    <button class="edit" onclick="editPost(${post.id})">Редагувати</button>
+                    <button class="delete" onclick="deletePost(${post.id})">Видалити</button>
+                `;
+                postsContainer.appendChild(div);
+            });
+        }
+
+        // Обробка форми (Створення або Оновлення)
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('postId').value;
+            const data = {
+                title: document.getElementById('title').value,
+                description: document.getElementById('description').value,
+                author: document.getElementById('author').value
+            };
+
+            if (id) {
+                // Редагування 
+                await fetch(`/api/posts/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+            } else {
+                // Створення 
+                await fetch('/api/posts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+            }
+            resetForm();
+            loadPosts();
+        });
+
+        // Видалення поста 
+        async function deletePost(id) {
+            if(confirm('Видалити цей пост?')) {
+                await fetch(`/api/posts/${id}`, { method: 'DELETE' });
+                loadPosts();
+            }
+        }
+
+        // Підготовка до редагування
+        window.editPost = async (id) => {
+            const res = await fetch('/api/posts'); // У реальному проекті краще мати окремий роут GET /posts/:id
+            const posts = await res.json();
+            const post = posts.find(p => p.id === id);
+            
+            document.getElementById('postId').value = post.id;
+            document.getElementById('title').value = post.title;
+            document.getElementById('description').value = post.description;
+            document.getElementById('author').value = post.author;
+            
+            submitBtn.textContent = 'Зберегти зміни';
+            cancelBtn.style.display = 'inline-block';
+        };
+
+        // Очищення форми
+        function resetForm() {
+            form.reset();
+            document.getElementById('postId').value = '';
+            submitBtn.textContent = 'Створити пост';
+            cancelBtn.style.display = 'none';
+        }
+
+        cancelBtn.addEventListener('click', resetForm);
+
+        // Завантажити пости при старті
+        loadPosts();
+    </script>
+</body>
+</html>
